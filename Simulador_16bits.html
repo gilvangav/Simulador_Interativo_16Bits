@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulador 16 bits • ASCII 43–90 (3×16)</title>
+<style>
+  :root{
+    --bg:#090f1e; --panel:#0f1730; --edge:#1b2957; --ink:#eaf2ff; --muted:#9fb5d9;
+    --ledOff:#1b2542; --ledOn:#56ffa0;
+    --keyEdge:#253a77; --keyTxt:#eaf2ff;
+    --kh: clamp(40px,4.8vw,56px);
+    --kgap: clamp(6px,1vw,10px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink);
+    background:radial-gradient(1000px 600px at 70% -10%, #0f1b39 0%, #090f1e 60%), #090f1e;
+    font:clamp(14px,1.1vw,16px)/1.5 Inter,system-ui,Segoe UI,Roboto,Arial;
+    -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    overflow:hidden;
+  }
+  header{display:flex; align-items:center; gap:12px; padding:clamp(10px,2vw,16px); border-bottom:1px solid var(--edge); background:linear-gradient(180deg,#0e1630,transparent)}
+  h1{margin:0; font-size:clamp(18px,2.2vw,22px)}
+  .wrap{
+    height:calc(100vh - clamp(10px,2vw,16px) - 1px - clamp(10px,2vw,16px));
+    max-width:min(1400px,96vw); margin:0 auto; padding:clamp(8px,1.6vw,16px);
+    display:grid; gap:clamp(8px,1.2vw,14px); grid-template-rows:auto auto 1fr;
+  }
+  .card{background:linear-gradient(180deg,rgba(18,29,63,.75),rgba(16,24,48,.75)); border:1px solid var(--edge); border-radius:16px; box-shadow:0 16px 40px rgba(0,0,0,.32); overflow:hidden}
+  .pad{padding:clamp(8px,1.6vw,16px)}
+  .row{display:flex; align-items:center; justify-content:center; gap:clamp(8px,1.2vw,14px); flex-wrap:wrap}
+
+  /* LEDs */
+  .leds{display:flex; align-items:center; justify-content:center; gap:clamp(8px,1.2vw,16px)}
+  .led{
+    width:clamp(34px,4.2vw,48px); height:clamp(34px,4.2vw,48px);
+    border-radius:50%; background:var(--ledOff); border:2px solid #2a3b78;
+    display:grid; place-items:center; color:#a9c2ff; font-weight:700; font-size:clamp(12px,1.1vw,14px);
+    box-shadow:inset 0 -14px 22px rgba(0,0,0,.35); cursor:pointer; user-select:none; position:relative;
+  }
+  .led::after{content:attr(data-label); position:absolute; top:-1.2em; left:50%; transform:translateX(-50%); color:var(--muted); font-size:clamp(10px,1vw,12px)}
+  .led.on{background:radial-gradient(60% 60% at 50% 40%, #d7fff0, var(--ledOn)); border-color:#1fc06b; color:#052a18; box-shadow:0 0 26px #48ffac99, inset 0 -12px 20px rgba(0,0,0,.2)}
+  .nibble-gap{width:clamp(10px,2vw,20px)}
+  .group-gap{width:clamp(18px,3vw,28px)}
+
+  /* Controles */
+  .modes{display:flex; gap:clamp(6px,1vw,10px); justify-content:center; flex-wrap:wrap}
+  .seg{display:flex; border:1px solid var(--edge); border-radius:999px; overflow:hidden; background:#0d1631}
+  .seg button{border:0; padding:clamp(6px,1vw,10px) clamp(10px,1.4vw,14px); background:transparent; color:var(--ink); cursor:pointer; font-weight:600}
+  .seg button.active{background:#183165}
+  .vals{display:flex; gap:clamp(8px,1.2vw,14px); justify-content:center; flex-wrap:wrap}
+  .val{min-width:clamp(86px,10vw,120px); background:#0c1430; border:1px solid var(--edge); border-radius:10px; padding:clamp(6px,1vw,10px) clamp(8px,1.2vw,12px); text-align:center; font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace; font-size:clamp(13px,1.2vw,16px)}
+  .big{font-size:clamp(20px,2.4vw,28px); font-weight:700}
+  .actions{display:flex; gap:clamp(8px,1vw,12px); justify-content:center; flex-wrap:wrap}
+  .btn{border:1px solid var(--edge); background:#14255b; color:var(--ink); border-radius:10px; padding:clamp(6px,1vw,10px) clamp(10px,1.4vw,14px); cursor:pointer}
+  .btn:hover{filter:brightness(1.08)}
+
+  /* Teclado */
+  .kb-wrap{height:100%; display:grid}
+  .kb{margin:auto; width:100%; max-width:min(1100px,100%); display:flex; flex-direction:column; gap:var(--kgap); padding:0 clamp(6px,1vw,10px)}
+  .kb-row{display:grid; grid-template-columns:repeat(32,1fr); gap:var(--kgap)}
+  .key{
+    grid-column:span 2; height:var(--kh);
+    border-radius:10px; background:linear-gradient(180deg,#12214a,#0f1730);
+    border:1px solid var(--keyEdge); color:var(--keyTxt); font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; user-select:none;
+    box-shadow:0 8px 18px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.03);
+    transition:filter .12s ease;
+  }
+  .key:hover{filter:brightness(1.08)}
+  .key.glow{background:linear-gradient(180deg,#214a8f,#183165); box-shadow:0 0 22px #53b2ff88, inset 0 0 0 1px rgba(255,255,255,.06)}
+
+  @media (max-width: 720px){
+    .kb-row{grid-template-columns:repeat(24,1fr)}
+  }
+  @media (max-width: 460px){
+    .kb-row{grid-template-columns:repeat(20,1fr)}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>16 bits • ASCII 43–90 (3×16)</h1>
+  <div style="margin-left:auto;color:var(--muted);font-size:clamp(11px,1vw,13px)">
+    MSB (b15..b8) em grupo único • LSB (b7..b0) com separação 4+4
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <div class="pad">
+      <div class="leds" id="ledBar" aria-label="Painel de bits (b15..b0)"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="pad">
+      <div class="row">
+        <div class="modes">
+          <div class="seg" role="tablist" aria-label="Modo de exibição">
+            <button class="tab active" data-mode="bin" role="tab" aria-selected="true">Binário</button>
+            <button class="tab" data-mode="hex" role="tab" aria-selected="false">Hex</button>
+            <button class="tab" data-mode="chr" role="tab" aria-selected="false">ASCII</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btnClear" aria-label="Limpar">Limpar</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:var(--kgap)">
+        <div class="val"><div style="color:var(--muted);font-size:clamp(10px,1vw,12px)">Decimal</div><div id="vDec" class="big">0</div></div>
+        <div class="val"><div style="color:var(--muted);font-size:clamp(10px,1vw,12px)">Hex</div><div id="vHex" class="big">0x0000</div></div>
+        <div class="val"><div style="color:var(--muted);font-size:clamp(10px,1vw,12px)">Binário</div><div id="vBin" class="big">0000000000000000</div></div>
+        <div class="val"><div style="color:var(--muted);font-size:clamp(10px,1vw,12px)">ASCII (LSB)</div><div id="vAsc" class="big">NUL</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card kb-wrap">
+    <div class="pad" style="display:grid; height:100%">
+      <div class="kb" aria-label="Teclado ASCII 43–90 (3×16)">
+        <div class="kb-row" id="row1"></div>
+        <div class="kb-row" id="row2"></div>
+        <div class="kb-row" id="row3"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const N = 16;
+  let bits = new Array(N).fill(0);
+  let currentValue = 0;
+  const glowTimers = new Map();
+
+  const q = s => document.querySelector(s);
+  const mk = (t,c,tx)=>{ const e=document.createElement(t); if(c) e.className=c; if(tx!=null) e.textContent=tx; return e; };
+
+  // LEDs: iterate b15..b0, add gaps: group gap after b8, and nibble gap after b4
+  const ledBar = q('#ledBar');
+  for(let i=N-1;i>=0;i--){
+    const led = mk('div','led','0');
+    led.dataset.i = i;
+    led.dataset.label = 'b'+i;
+    led.setAttribute('role','button');
+    led.setAttribute('aria-label','Bit b'+i+' (clique para alternar)');
+    led.onclick = ()=>{ toggleBit(i); };
+    ledBar.appendChild(led);
+
+    if(i===8){ const gg = mk('div','group-gap'); ledBar.appendChild(gg); }   // between MSB group and LSB group
+    if(i===4){ const ng = mk('div','nibble-gap'); ledBar.appendChild(ng); }  // only inside LSB group (b7..b0) 4+4
+  }
+
+  // Build ASCII 43..90 (48 chars) in 3 rows of 16
+  const START = 43, END = 90;
+  const chars = [];
+  for(let c=START;c<=END;c++){ chars.push(String.fromCharCode(c)); }
+  const rows = [chars.slice(0,16), chars.slice(16,32), chars.slice(32,48)];
+  buildRow('#row1', rows[0]); buildRow('#row2', rows[1]); buildRow('#row3', rows[2]);
+
+  function buildRow(sel, arr){
+    const container = q(sel);
+    arr.forEach(label=>{
+      const k = mk('div', 'key', label);
+      k.dataset.key = label;
+      k.setAttribute('role','button');
+      k.setAttribute('aria-label','Tecla '+label);
+      k.onclick = ()=> pressKey(label);
+      container.appendChild(k);
+    });
+  }
+
+  function setValue(v){
+    currentValue = v & 0xFFFF;
+    for(let i=0;i<N;i++) bits[i] = (currentValue>>i)&1;
+    render();
+    const keyEl = keyForValue(currentValue);
+    if(keyEl) glowKey(keyEl, 5000);
+  }
+
+  function toggleBit(i){
+    bits[i] ^= 1;
+    let v = 0; for(let b=0;b<N;b++) v |= (bits[b]&1)<<b;
+    setValue(v);
+  }
+
+  function render(){
+    [...ledBar.children].forEach(el=>{
+      if(!el.classList.contains('led')) return;
+      const i = +el.dataset.i;
+      const on = !!bits[i];
+      el.classList.toggle('on', on);
+      el.textContent = on? '1':'0';
+    });
+    q('#vDec').textContent = currentValue.toString(10);
+    q('#vHex').textContent = '0x'+currentValue.toString(16).toUpperCase().padStart(4,'0');
+    q('#vBin').textContent = bits.slice().reverse().join('');
+    const lsb = currentValue & 0xFF;
+    q('#vAsc').textContent = asciiName(lsb);
+  }
+
+  function asciiName(v){
+    const table = {0:'NUL',8:'BS',9:'TAB',10:'LF',13:'CR',27:'ESC',32:'SP'};
+    if(table[v]) return table[v];
+    if(v>=33 && v<=126) return '"'+String.fromCharCode(v)+'"';
+    return 'NA';
+  }
+
+  function keyForValue(v){
+    const code = v & 0xFF;
+    if(code>=43 && code<=90){ return findKey(String.fromCharCode(code)); }
+    return null;
+  }
+  function findKey(label){ return document.querySelector(`[data-key="${CSS.escape(label)}"]`); }
+
+  function glowKey(el, ms){
+    if(!el) return;
+    if(glowTimers.has(el)){ clearTimeout(glowTimers.get(el)); }
+    el.classList.add('glow');
+    const to = setTimeout(()=>{ el.classList.remove('glow'); glowTimers.delete(el); }, ms);
+    glowTimers.set(el, to);
+  }
+
+  /* Interações */
+  function pressKey(label){
+    if(label.length===1){
+      const val = label.charCodeAt(0) & 0xFF;
+      // Escreve apenas no byte baixo; byte alto permanece (para permitir exercícios com MSB)
+      setValue((currentValue & 0xFF00) | val);
+      glowKey(findKey(label), 5000);
+    }
+  }
+
+  window.addEventListener('keydown',e=>{
+    if(e.key.length===1){
+      const code = e.key.charCodeAt(0) & 0xFF;
+      setValue((currentValue & 0xFF00) | code);
+      const el = keyForValue(currentValue);
+      if(el) glowKey(el, 5000);
+    }
+  });
+
+  document.querySelectorAll('.tab').forEach(btn=>{
+    btn.onclick = ()=>{
+      document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    };
+  });
+
+  q('#btnClear').onclick = ()=>{
+    bits.fill(0); setValue(0);
+    document.querySelectorAll('.key.glow').forEach(el=>el.classList.remove('glow'));
+    glowTimers.forEach(to=>clearTimeout(to)); glowTimers.clear();
+  };
+
+  setValue(0);
+})();
+</script>
+</body>
+</html>
